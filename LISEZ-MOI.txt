@@ -1,0 +1,54 @@
+CAISSE PICKLEBALL - version synchronisée (Supabase)
+====================================================
+
+Contenu du dossier
+  index.html                  l'application
+  config.js                   À REMPLIR : adresse et clé de votre projet Supabase
+  supabase-installation.sql   à exécuter une fois dans Supabase (crée la base)
+  sw.js, manifest.json, icon-*.png   installation sur téléphone / ordinateur
+
+ÉTAPE 1 - Créer la base de données (10 minutes, gratuit)
+  1. Créez un compte sur supabase.com, puis « New project ».
+     Choisissez un nom, un mot de passe de base de données (gardez-le),
+     et une région proche (ex. Canada).
+  2. Ouvrez « SQL Editor » (menu de gauche).
+  3. Ouvrez le fichier supabase-installation.sql avec un éditeur de texte,
+     remplacez votre.courriel@exemple.com par VOTRE courriel,
+     copiez tout le texte dans l'éditeur SQL et cliquez « Run ».
+
+ÉTAPE 2 - Relier l'application à la base
+  1. Dans Supabase, cliquez « Connect » (en haut) ou Settings > API Keys.
+  2. Copiez l'adresse du projet (https://....supabase.co)
+     et la clé publique (« publishable key », commence par sb_publishable_).
+     Si votre projet affiche seulement une clé « anon », elle fonctionne aussi.
+  3. Ouvrez config.js avec un éditeur de texte et collez ces deux valeurs
+     entre les guillemets. N'utilisez jamais la clé secrète.
+
+ÉTAPE 3 - Mettre l'application en ligne
+  Déposez le dossier sur votre hébergeur (ex. Netlify : app.netlify.com/drop).
+  Si vous remplacez la version hors ligne À LA MÊME ADRESSE, l'application vous
+  proposera d'importer les données déjà saisies sur ce téléphone.
+
+ÉTAPE 4 - Indiquer l'adresse de l'application à Supabase
+  Supabase > Authentication > URL Configuration :
+  « Site URL » = l'adresse de votre application (https://...). Enregistrez.
+  (Sert aux liens de confirmation et de mot de passe oublié.)
+
+ÉTAPE 5 - Créer votre compte
+  Ouvrez l'application, entrez votre courriel (le même qu'à l'étape 1),
+  un mot de passe, puis « Créer mon compte ». Cliquez sur le lien du courriel
+  de confirmation, puis connectez-vous. Faites de même sur l'ordinateur.
+
+Co-organisateurs
+  Onglet Clubs > Organisateurs : ajoutez leur courriel. Ils créent ensuite leur
+  propre compte avec ce courriel. Sans cela, personne d'autre ne peut rien voir.
+
+Bon à savoir
+  - Sans réseau, l'application affiche les dernières données et garde vos
+    saisies ; elles sont envoyées automatiquement au retour du réseau.
+  - Laissez « Confirm email » activé dans Supabase (réglage par défaut) :
+    c'est ce qui empêche quelqu'un de créer un compte à votre nom.
+  - Un projet Supabase gratuit peut être mis en pause après une longue période
+    sans utilisation ; il se relance depuis le tableau de bord Supabase.
+  - L'envoi de courriels gratuit de Supabase est limité à quelques messages
+    par heure : suffisant pour quelques organisateurs.

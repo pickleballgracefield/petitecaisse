@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="fr-CA"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Caisse Pickleball</title>
+<meta name="theme-color" content="#1c4f8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Caisse PB">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un outil d'organisateur, net et rapide, au pouce sur un téléphone.
+   IDEA: la feuille de caisse d'un terrain : bande bleu terrain, ligne de cuisine, balle jaune.
+   PICTURE: le solde du mois en grand sur la bande terrain, puis les listes à toucher.
+   COLOUR and TYPE: bleu terrain, vert cuisine, jaune balle ; Barlow Condensed chiffres, Barlow texte.
+   LAYOUT: barre du haut (mois + club), vue, barre d'onglets en bas ; colonne de 640px. */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f0,#0b1520);--card:light-dark(#fff,#132230);--ink:light-dark(#10212f,#e9eff4);--mute:light-dark(#5a6a77,#97a7b4);--line:light-dark(#dbe2df,#24384a);--court:light-dark(#1c4f8f,#163f72);--kitchen:light-dark(#2b6d5d,#1f5548);--ball:#dcf247;--in:light-dark(#18744a,#62d69d);--out:light-dark(#b83d2a,#ff8b74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.m{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--court);color:#fff;border-bottom:3px solid #fff;padding-top:env(safe-area-inset-top)}
+.top .wrap{display:flex;gap:8px;align-items:center;padding-block:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-family:"Barlow Condensed";font-size:22px;font-weight:700;margin-right:auto}
+.ballico{width:22px;height:22px;flex:none}
+.mon{display:flex;align-items:center;background:rgba(255,255,255,.12);border-radius:10px}
+.mon button{background:none;border:0;color:#fff;width:40px;height:44px;font-size:22px}
+.mon span{min-width:7.5em;flex:1;text-align:center;font-weight:600;white-space:nowrap}
+.top select{height:44px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;padding:0 10px;max-width:11em}
+.top select option{color:#10212f}
+@media(max-width:600px){.brand{flex-basis:100%}.mon{flex:1;justify-content:space-between}.top select{flex:1}}
+.status{font-size:13px;padding:6px 16px;text-align:center;background:var(--ball);color:#10212f;display:none}
+.status.on{display:block}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><svg class="ballico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#dcf247"/><g fill="#1c4f8f"><circle cx="8" cy="8" r="1.6"/><circle cx="15" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="7" cy="15" r="1.6"/><circle cx="16" cy="15" r="1.6"/><circle cx="11" cy="18" r="1.4"/></g></svg>Caisse Pickleball</div>
+  <div class="mon"><button id="prev" aria-label="Mois précédent">‹</button><span id="monLbl"></span><button id="next" aria-label="Mois suivant">›</button></div>
+  <select id="clubSel" aria-label="Filtrer par club"></select>
+</div></header>
+<div class="status" id="status"></div>
+
+<style>
+.hero{background:linear-gradient(var(--kitchen),var(--kitchen)) 0 100%/100% 26px no-repeat,var(--court);color:#fff;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:26px;border-top:3px solid rgba(255,255,255,.85)}
+.hero::before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:3px solid rgba(255,255,255,.25)}
+.hero .wrap{position:relative;z-index:1;padding-block:22px 44px}
+.lbl{font-size:14px;opacity:.85}
+.big{font-size:clamp(46px,14vw,72px);letter-spacing:-.5px;margin:2px 0 14px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.split div{background:rgba(0,0,0,.22);border-radius:12px;padding:10px 12px}
+.split b{display:block;font-family:"Barlow Condensed";font-size:26px}
+main .wrap{padding-block:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:22px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats b{display:block;font-family:"Barlow Condensed";font-size:26px}
+.stats span{font-size:13px;color:var(--mute)}
+.bar{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i em{display:block;height:100%;background:var(--out);border-radius:6px}
+.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:150px;margin-top:6px}
+.months div{display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;gap:4px}
+.months .pair{display:flex;gap:3px;align-items:flex-end;height:110px;width:100%;justify-content:center}
+.months .pair i{width:40%;max-width:16px;border-radius:4px 4px 0 0;background:var(--in)}
+.months .pair i+i{background:var(--out)}
+.months small{font-size:13px;color:var(--mute)}
+.months .cur small{color:var(--ink);font-weight:600}
+.legend{font-size:13px;color:var(--mute);display:flex;gap:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--in)}
+.legend i.o{background:var(--out)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;font-weight:600;color:var(--mute)}
+.pos{color:var(--in)}.neg{color:var(--out)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .t{flex:1}
+.row .t small{display:block;color:var(--mute);font-size:14px}
+.row.tap{cursor:pointer}
+.pill{font-size:13px;border-radius:99px;padding:2px 9px;background:color-mix(in srgb,var(--out) 15%,transparent);color:var(--out);white-space:nowrap}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+.btn.pri{background:var(--court);border-color:var(--court);color:#fff}
+.btn.ball{background:var(--ball);border-color:var(--ball);color:#10212f}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.danger{color:var(--out)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.head h1{font-size:32px}
+.empty{color:var(--mute);text-align:center;padding:22px 8px}
+.foot{font-size:13px;color:var(--mute);text-align:center;margin-top:8px}
+</style>
+<main id="app"></main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:600}
+.tabs a svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs a.on{color:var(--court)}
+:root:not([data-theme=light]) .tabs a.on{color:light-dark(var(--court),var(--ball))}
+.fab{position:fixed;right:max(16px,calc(50% - 304px));bottom:84px;z-index:6;width:60px;height:60px;border-radius:50%;border:0;background:var(--ball);color:#10212f;font-size:34px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.sheetbg{position:fixed;inset:0;z-index:10;background:rgba(5,15,25,.55);display:none;align-items:flex-end;justify-content:center}
+.sheetbg.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.5}}
+.sheet h2{font-size:26px;margin-bottom:12px}
+.f{display:block;margin-bottom:12px}
+.f>span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{min-height:36px;border-radius:99px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px}
+.chip.on{background:var(--court);border-color:var(--court);color:#fff}
+.addp{display:flex;gap:8px;margin-bottom:10px}
+.addp input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) 5.2em 6.6em 44px 30px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.pl input,.pl select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);font-size:16px;width:100%}
+.paid{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700}
+.paid.y{background:var(--in);border-color:var(--in);color:#fff}
+.x{border:0;background:none;color:var(--mute);font-size:22px;height:40px}
+.tot{display:flex;justify-content:space-between;font-weight:600;padding:10px 0}
+.acts{display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+.acts .r{display:flex;gap:8px;margin-left:auto}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:#10212f;color:#fff;border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;max-width:92vw}
+.toast.on{display:flex}
+.toast button{background:none;border:0;color:var(--ball);font-weight:700;min-height:36px}
+@media(max-width:420px){.pl{grid-template-columns:minmax(0,1fr) 4.6em 44px 30px}.pl select{grid-column:1/2;grid-row:2}.stats b{font-size:22px}}
+</style>
+<nav class="tabs" id="tabs">
+  <a href="#tableau" data-v="tableau"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Tableau</a>
+  <a href="#seances" data-v="seances"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Séances</a>
+  <a href="#depenses" data-v="depenses"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Dépenses</a>
+  <a href="#clubs" data-v="clubs"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg>Clubs</a>
+</nav>
+<button class="fab" id="fab" aria-label="Ajouter">+</button>
+<div class="sheetbg" id="sheetbg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn">Annuler</button></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cur=new Intl.NumberFormat('fr-CA',{style:'currency',currency:'CAD'});
+const money=n=>cur.format(+n||0);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const MC=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const fdate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return `${d} ${MC[m-1]} ${y}`};
+const mlabel=k=>{const [y,m]=k.split('-').map(Number);return `${MOIS[m-1]} ${y}`};
+const shift=(k,n)=>{let [y,m]=k.split('-').map(Number);m+=n;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return `${y}-${pad(m)}`};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const CATS=['Location de gym','Balles','Filets','Équipement','Autre'];
+const MODES=['Comptant','Interac','Autre'];
+const KINDS=['clubs','seances','depenses'];
+
+const S={clubs:[],seances:[],depenses:[]};
+let month=today().slice(0,7),clubF='',view='tableau',draft=null,armed=null;
+try{clubF=localStorage.getItem('pb-club')||''}catch(e){}
+
+/* ---------- connexion Supabase et synchronisation ---------- */
+const CFG=(()=>{const c=window.CAISSE_CONFIG||{};let l={};try{l=JSON.parse(localStorage.getItem('pb-config')||'{}')}catch(e){}
+  return {url:String(c.url||l.url||'').trim(),key:String(c.key||l.key||'').trim()}})();
+const CK='pb-cache-v2',OK='pb-outbox',LK='pb-caisse-v1';
+let sb=null,me=null,phase='boot',members=[],online=navigator.onLine,loaded=false,chan=null,flushing=false,lastFetch=0;
+let outbox=[];try{outbox=JSON.parse(localStorage.getItem(OK)||'[]')}catch(e){}
+const saveCache=()=>{try{localStorage.setItem(CK,JSON.stringify({owner:me?.email||'',members,...S}))}catch(e){}};
+const saveOutbox=()=>{try{localStorage.setItem(OK,JSON.stringify(outbox))}catch(e){}};
+const status=t=>{const s=$('#status');s.textContent=t;s.classList.toggle('on',!!t)};
+const isNet=e=>!navigator.onLine||/fetch|network|load failed|timeout/i.test(e?.message||String(e||''));
+const FIELDS={clubs:['id','name','fee','place','roster'],seances:['id','club','date','fee','note','players'],depenses:['id','club','date','cat','amount','note']};
+const toRow=(k,o)=>{const r={};for(const f of FIELDS[k]){let v=o[f];if(v==null)v=(f==='roster'||f==='players')?[]:(f==='fee'||f==='amount')?0:'';r[f]=v}r.updated_by=me?.email||null;r.updated_at=new Date().toISOString();return r};
+const fromRow=(k,r)=>{const o={};for(const f of FIELDS[k])o[f]=r[f];if('fee' in o)o.fee=+o.fee||0;if('amount' in o)o.amount=+o.amount||0;if(k!=='clubs')o.club=o.club||'';return o};
+function syncStatus(){
+  if(phase!=='app')return status('');
+  if(!online)return status(outbox.length?`Hors ligne : ${outbox.length} modification${outbox.length>1?'s':''} en attente, envoi automatique au retour du réseau.`:'Hors ligne : affichage des dernières données connues.');
+  status(outbox.length?`Envoi de ${outbox.length} modification${outbox.length>1?'s':''}…`:'');
+}
+function queue(x){outbox=outbox.filter(y=>!(y.kind===x.kind&&y.id===x.id));outbox.push(x);saveOutbox();saveCache();syncStatus();flush()}
+async function put(kind,o){
+  const i=S[kind].findIndex(x=>x.id===o.id);if(i>=0)S[kind][i]=o;else S[kind].push(o);
+  render();queue({op:'put',kind,id:o.id,row:o});
+}
+async function del(kind,id){
+  const o=S[kind].find(x=>x.id===id);if(!o)return;
+  S[kind]=S[kind].filter(x=>x.id!==id);render();
+  queue({op:'del',kind,id});
+  toast('Élément supprimé',()=>put(kind,o));
+}
+let retry;
+async function flush(){
+  if(flushing||!sb||!me||!outbox.length)return;flushing=true;
+  while(outbox.length){
+    const x=outbox[0];let r;
+    try{r=x.op==='put'?await sb.from(x.kind).upsert(toRow(x.kind,x.row)):await sb.from(x.kind).delete().eq('id',x.id)}catch(e){r={error:e,status:0}}
+    if(r.error){
+      const st=r.status||0;
+      if(st===0||st===401||st===408||st===429||st>=500){if(st===0)online=false;clearTimeout(retry);retry=setTimeout(flush,20000);break}
+      toast('Modification refusée par le serveur : '+(r.error.message||st));
+    }else online=true;
+    outbox=outbox.filter(y=>y!==x);saveOutbox();
+  }
+  flushing=false;syncStatus();
+}
+async function fetchAll(){
+  if(!sb||!me)return;lastFetch=Date.now();
+  try{
+    const m=await sb.from('membres').select('email').order('email');if(m.error)throw m.error;
+    const mem=(m.data||[]).map(x=>String(x.email).toLowerCase());
+    if(!mem.includes(me.email)){phase='denied';render();return}
+    const res={};
+    for(const k of KINDS){let all=[],from=0;for(;;){const {data,error}=await sb.from(k).select('*').order('id').range(from,from+999);if(error)throw error;all=all.concat(data);if(data.length<1000)break;from+=1000}res[k]=all.map(r=>fromRow(k,r))}
+    members=mem;for(const k of KINDS)S[k]=res[k];
+    for(const x of outbox){const L=S[x.kind],i=L.findIndex(o=>o.id===x.id);if(x.op==='put'){if(i>=0)L[i]=x.row;else L.push(x.row)}else if(i>=0)L.splice(i,1)}
+    online=true;loaded=true;saveCache();render();syncStatus();
+  }catch(e){if(isNet(e)){online=false;syncStatus()}else toast('Erreur de chargement : '+(e.message||e))}
+}
+function subscribe(){
+  if(chan||!sb)return;chan=sb.channel('caisse');
+  for(const k of KINDS)chan.on('postgres_changes',{event:'*',schema:'public',table:k},p=>{
+    const id=p.new?.id||p.old?.id;if(!id||outbox.some(x=>x.kind===k&&x.id===id))return;
+    const L=S[k],i=L.findIndex(o=>o.id===id);
+    if(p.eventType==='DELETE'){if(i<0)return;L.splice(i,1)}else{const o=fromRow(k,p.new);if(i>=0)L[i]=o;else L.push(o)}
+    saveCache();render();
+  });
+  chan.subscribe();
+}
+function onSession(s){
+  if(phase==='recovery')return;
+  const em=s?.user?.email?.toLowerCase()||null;
+  if(!em){me=null;if(chan){sb.removeChannel(chan);chan=null}phase='login';render();return}
+  if(me?.email===em&&(phase==='app'||phase==='denied'))return;
+  me={email:em};
+  try{const c=JSON.parse(localStorage.getItem(CK)||'null');
+    if(c&&c.owner===em){for(const k of KINDS)S[k]=c[k]||[];members=c.members||[];loaded=true}
+    else{for(const k of KINDS)S[k]=[];members=[];outbox=[];saveOutbox();loaded=false}}catch(e){}
+  phase='app';render();syncStatus();subscribe();flush().then(fetchAll);
+}
+function start(){
+  try{navigator.storage?.persist?.()}catch(e){}
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(!CFG.url||!CFG.key){phase='setup';return render()}
+  if(!window.supabase?.createClient){phase='nolib';return render()}
+  try{sb=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}catch(e){phase='setup';render();setMsg('Adresse ou clé Supabase invalide.');return}
+  sb.auth.onAuthStateChange((ev,session)=>{
+    if(ev==='PASSWORD_RECOVERY'){phase='recovery';render();return}
+    setTimeout(()=>onSession(session),0);
+  });
+  addEventListener('online',()=>{online=true;syncStatus();flush().then(fetchAll)});
+  addEventListener('offline',()=>{online=false;syncStatus()});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&phase==='app'&&Date.now()-lastFetch>20000)flush().then(fetchAll)});
+}
+
+/* ---------- écrans de connexion ---------- */
+const setMsg=(t,ok)=>{const m=$('#aMsg');if(m){m.textContent=t||'';m.style.color=ok?'var(--in)':'var(--out)'}};
+const screenHead=t=>`<section class="hero"><div class="wrap"><div class="lbl">Caisse Pickleball</div><h1 class="big" style="font-size:clamp(36px,10vw,52px)">${t}</h1></div></section>`;
+const msgP='<p id="aMsg" role="status" style="min-height:1.5em;margin:4px 0 0;font-weight:600"></p>';
+function vScreen(){
+  if(phase==='boot')return screenHead('Chargement…');
+  if(phase==='nolib')return screenHead('Connexion requise')+`<div class="wrap" style="padding-top:16px"><div class="card"><p style="margin:0">La première ouverture demande une connexion internet. Vérifiez votre réseau, puis rechargez la page.</p></div></div>`;
+  if(phase==='setup')return screenHead('Configuration')+`<div class="wrap" style="padding-top:16px"><form class="card" id="setupF">
+    <p style="margin-top:0;color:var(--mute)">Entrez les deux informations de votre projet Supabase (bouton « Connect » du projet, ou Settings → API Keys). Pour éviter cette étape sur chaque appareil, inscrivez-les plutôt dans le fichier config.js.</p>
+    <label class="f"><span>Adresse du projet</span><input id="cfgUrl" type="url" placeholder="https://xxxx.supabase.co" value="${esc(CFG.url)}" required></label>
+    <label class="f"><span>Clé publique (publishable key)</span><input id="cfgKey" placeholder="sb_publishable_…" value="${esc(CFG.key)}" required></label>${msgP}
+    <div class="acts"><div class="r"><button class="btn pri">Enregistrer</button></div></div></form></div>`;
+  if(phase==='login')return screenHead('Connexion')+`<div class="wrap" style="padding-top:16px"><form class="card" id="loginF">
+    <label class="f"><span>Courriel</span><input id="lEmail" type="email" autocomplete="username" inputmode="email" required></label>
+    <label class="f"><span>Mot de passe</span><input id="lPass" type="password" autocomplete="current-password" minlength="6" required></label>${msgP}
+    <div class="acts"><button class="btn" type="button" data-a="signup">Créer mon compte</button><div class="r"><button class="btn pri">Se connecter</button></div></div>
+    <p style="text-align:center;margin:12px 0 0"><button type="button" class="btn sm" data-a="forgot" style="border:0;background:none;text-decoration:underline">Mot de passe oublié</button></p></form>
+    <p class="foot">Seuls les organisateurs autorisés peuvent voir et modifier la caisse.</p></div>`;
+  if(phase==='recovery')return screenHead('Nouveau mot de passe')+`<div class="wrap" style="padding-top:16px"><form class="card" id="recF">
+    <label class="f"><span>Nouveau mot de passe (6 caractères minimum)</span><input id="rPass" type="password" autocomplete="new-password" minlength="6" required></label>${msgP}
+    <div class="acts"><div class="r"><button class="btn pri">Enregistrer</button></div></div></form></div>`;
+  if(phase==='denied')return screenHead('Accès non autorisé')+`<div class="wrap" style="padding-top:16px"><div class="card"><p style="margin-top:0">Le compte <b>${esc(me?.email)}</b> ne fait pas partie des organisateurs de cette caisse.</p><p>Demandez à un organisateur de l’ajouter dans l’onglet Clubs → Organisateurs, puis revenez ici.</p>
+    <div class="acts"><button class="btn" data-a="logout">Se déconnecter</button><div class="r"><button class="btn pri" data-a="recheck">Vérifier de nouveau</button></div></div></div></div>`;
+  return '';
+}
+const authErr=e=>{const c=e?.code||'',m=e?.message||'';
+  if(c==='invalid_credentials'||/invalid login/i.test(m))return 'Courriel ou mot de passe incorrect.';
+  if(c==='email_not_confirmed'||/not confirmed/i.test(m))return 'Courriel pas encore confirmé : cliquez sur le lien reçu par courriel.';
+  if(c==='user_already_exists'||/already registered/i.test(m))return 'Ce courriel a déjà un compte : utilisez « Se connecter ».';
+  if(c==='weak_password'||/password/i.test(m)&&/least|weak|short/i.test(m))return 'Mot de passe trop faible (6 caractères minimum).';
+  if(isNet(e))return 'Pas de connexion internet.';
+  return m||'Une erreur est survenue.'};
+const here=()=>location.origin+location.pathname;
+
+/* ---------- calculs ---------- */
+const club=id=>S.clubs.find(c=>c.id===id);
+const cname=id=>id?(club(id)?.name||'Club supprimé'):'Général';
+const got=s=>(s.players||[]).filter(p=>p.paid).reduce((a,p)=>a+(+p.amt||0),0);
+const due=s=>(s.players||[]).reduce((a,p)=>a+(+p.amt||0),0);
+const inClub=x=>!clubF||x.club===clubF;
+const inMonth=(x,m=month)=>(x.date||'').startsWith(m);
+const totals=m=>{const ss=S.seances.filter(x=>inMonth(x,m)&&inClub(x)),dd=S.depenses.filter(x=>inMonth(x,m)&&inClub(x));
+  const rev=ss.reduce((a,s)=>a+got(s),0),dep=dd.reduce((a,d)=>a+(+d.amount||0),0);return {ss,dd,rev,dep,bal:rev-dep}};
+const byDate=(a,b)=>(b.date||'').localeCompare(a.date||'');
+
+/* ---------- vues ---------- */
+function top(){
+  $('#monLbl').textContent=mlabel(month);
+  const sel=$('#clubSel');
+  sel.innerHTML='<option value="">Tous les clubs</option>'+S.clubs.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  if(clubF&&!club(clubF))clubF='';sel.value=clubF;
+  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  $('#fab').style.display=view==='tableau'&&!S.clubs.length?'none':'';
+}
+function vTableau(){
+  const t=totals(month);
+  if(!loaded&&!S.clubs.length)return `<div class="wrap"><p class="empty">${online?'Chargement des données…':'Hors ligne : connectez-vous à internet pour charger les données la première fois.'}</p></div>`;
+  if(!S.clubs.length)return importCard()+`<section class="hero"><div class="wrap"><div class="lbl">Bienvenue</div><h1 class="big" style="font-size:44px">Créez votre premier club</h1><button class="btn ball" data-a="newClub">Ajouter un club</button></div></section><div class="wrap"><p class="empty">Ajoutez vos clubs avec leur tarif par séance, puis enregistrez les présences et les dépenses.</p></div>`;
+  const unpaid=[];t.ss.forEach(s=>(s.players||[]).forEach((p,i)=>{if(!p.paid)unpaid.push({s,p,i})}));
+  const owe=unpaid.reduce((a,u)=>a+(+u.p.amt||0),0);
+  const present=t.ss.reduce((a,s)=>a+(s.players||[]).length,0);
+  const cat={};t.dd.forEach(d=>cat[d.cat]=(cat[d.cat]||0)+(+d.amount||0));
+  const cats=Object.entries(cat).sort((a,b)=>b[1]-a[1]),cmax=Math.max(1,...cats.map(c=>c[1]));
+  const ms=[5,4,3,2,1,0].map(n=>{const k=shift(month,-n);return {k,...totals(k)}}),mmax=Math.max(1,...ms.flatMap(m=>[m.rev,m.dep]));
+  const clubs=clubF?[]:S.clubs.map(c=>{const r=S.seances.filter(s=>s.club===c.id&&inMonth(s)).reduce((a,s)=>a+got(s),0),d=S.depenses.filter(x=>x.club===c.id&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);return {c,r,d}});
+  const gen=clubF?0:S.depenses.filter(x=>!x.club&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);
+  return importCard()+`<section class="hero"><div class="wrap">
+  <div class="lbl">Solde de ${esc(mlabel(month))}${clubF?' · '+esc(cname(clubF)):''}</div>
+  <div class="big num m">${money(t.bal)}</div>
+  <div class="split"><div><span class="lbl">Revenus encaissés</span><b class="m">${money(t.rev)}</b></div><div><span class="lbl">Dépenses</span><b class="m">${money(t.dep)}</b></div></div>
+  </div></section><div class="wrap" style="padding-top:16px">
+  <div class="stats"><div><b>${t.ss.length}</b><span>séances</span></div><div><b>${present}</b><span>présences</span></div><div><b class="m ${owe?'neg':''}">${money(owe)}</b><span>${unpaid.length} impayé${unpaid.length>1?'s':''}</span></div></div>
+  ${unpaid.length?`<div class="card"><h2>À récupérer</h2>${unpaid.sort((a,b)=>byDate(a.s,b.s)).map(u=>`<div class="row"><div class="t">${esc(u.p.n)}<small>${esc(fdate(u.s.date))} · ${esc(cname(u.s.club))}</small></div><span class="m">${money(u.p.amt)}</span><button class="btn sm" data-a="markPaid" data-id="${esc(u.s.id)}" data-i="${u.i}">Payé</button></div>`).join('')}</div>`:''}
+  <div class="card"><h2>Dépenses par catégorie</h2>${cats.length?cats.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i><em style="width:${(v/cmax*100).toFixed(1)}%"></em></i><span class="m">${money(v)}</span></div>`).join(''):'<p class="empty">Aucune dépense ce mois-ci.</p>'}</div>
+  <div class="card"><h2>Six derniers mois</h2><div class="legend"><span><i></i>Revenus</span><span><i class="o"></i>Dépenses</span></div>
+  <div class="months">${ms.map(m=>`<div class="${m.k===month?'cur':''}" title="${esc(mlabel(m.k))} : ${money(m.rev)} / ${money(m.dep)}"><div class="pair"><i style="height:${(m.rev/mmax*100).toFixed(1)}%"></i><i style="height:${(m.dep/mmax*100).toFixed(1)}%"></i></div><small>${MC[+m.k.slice(5)-1]}</small></div>`).join('')}</div>
+  <table style="margin-top:12px"><thead><tr><th>Mois</th><th>Revenus</th><th>Dépenses</th><th>Solde</th></tr></thead><tbody>${ms.slice().reverse().map(m=>`<tr><td>${esc(MC[+m.k.slice(5)-1])} ${m.k.slice(0,4)}</td><td class="m">${money(m.rev)}</td><td class="m">${money(m.dep)}</td><td class="m ${m.bal<0?'neg':'pos'}">${money(m.bal)}</td></tr>`).join('')}</tbody></table></div>
+  ${clubs.length>1||gen?`<div class="card"><h2>Par club ce mois-ci</h2><table><thead><tr><th>Club</th><th>Revenus</th><th>Dépenses</th><th>Solde</th></tr></thead><tbody>${clubs.map(x=>`<tr><td>${esc(x.c.name)}</td><td class="m">${money(x.r)}</td><td class="m">${money(x.d)}</td><td class="m ${x.r-x.d<0?'neg':'pos'}">${money(x.r-x.d)}</td></tr>`).join('')}${gen?`<tr><td>Général</td><td></td><td class="m">${money(gen)}</td><td class="m neg">${money(-gen)}</td></tr>`:''}</tbody></table></div>`:''}
+  </div>`;
+}
+function vSeances(){
+  const t=totals(month),list=t.ss.slice().sort(byDate);
+  return `<div class="wrap" style="padding-top:18px"><div class="head"><h1>Séances</h1><button class="btn pri" data-a="newSeance">Nouvelle séance</button></div>
+  <div class="card">${list.length?list.map(s=>{const n=(s.players||[]).length,u=(s.players||[]).filter(p=>!p.paid).length;return `<div class="row tap" data-a="editSeance" data-id="${esc(s.id)}"><div class="t">${esc(fdate(s.date))}<small>${esc(cname(s.club))} · ${n} joueur${n>1?'s':''}</small></div>${u?`<span class="pill">${u} impayé${u>1?'s':''}</span>`:''}<b class="m">${money(got(s))}</b></div>`}).join(''):`<p class="empty">Aucune séance en ${esc(mlabel(month))}.</p>`}</div>
+  ${list.length?`<p class="foot">Encaissé ${money(t.rev)} sur ${money(list.reduce((a,s)=>a+due(s),0))} attendus</p>`:''}</div>`;
+}
+function vDepenses(){
+  const t=totals(month),list=t.dd.slice().sort(byDate);
+  return `<div class="wrap" style="padding-top:18px"><div class="head"><h1>Dépenses</h1><button class="btn pri" data-a="newDep">Nouvelle dépense</button></div>
+  <div class="card">${list.length?list.map(d=>`<div class="row tap" data-a="editDep" data-id="${esc(d.id)}"><div class="t">${esc(d.cat)}${d.note?' · '+esc(d.note):''}<small>${esc(fdate(d.date))} · ${esc(cname(d.club))}</small></div><b class="m neg">${money(d.amount)}</b></div>`).join(''):`<p class="empty">Aucune dépense en ${esc(mlabel(month))}.</p>`}</div>
+  ${list.length?`<p class="foot">Total ${money(t.dep)}</p>`:''}</div>`;
+}
+function vClubs(){
+  return `<div class="wrap" style="padding-top:18px"><div class="head"><h1>Clubs</h1><button class="btn pri" data-a="newClub">Nouveau club</button></div>
+  <div class="card">${S.clubs.length?S.clubs.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<div class="row tap" data-a="editClub" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}<small>${(c.roster||[]).length} joueurs inscrits${c.place?' · '+esc(c.place):''}</small></div><span class="m">${money(c.fee)} / séance</span></div>`).join(''):'<p class="empty">Aucun club pour l’instant.</p>'}</div>
+  <div class="card"><h2>Exporter</h2><p style="margin-top:0;color:var(--mute)">Fichier CSV (ouvre dans Excel ou Numbers) de toutes les entrées et dépenses${clubF?' du club sélectionné':''}.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="csvMonth">Ce mois-ci</button><button class="btn" data-a="csvAll">Tout l’historique</button></div></div>
+  <div class="card"><h2>Organisateurs</h2><p style="margin-top:0;color:var(--mute)">Ces personnes peuvent voir et modifier toute la caisse après avoir créé leur compte avec ce courriel.</p>
+  ${members.map(m=>`<div class="row"><div class="t">${esc(m)}${m===me?.email?'<small>vous</small>':''}</div>${m===me?.email?'':`<button class="btn sm danger" data-a="rmMember" data-n="${esc(m)}">${armed==='m:'+m?'Confirmer le retrait':'Retirer'}</button>`}</div>`).join('')}
+  <form class="addp" id="addM" style="margin-top:10px"><input id="mEmail" type="email" placeholder="Courriel d’un co-organisateur" autocomplete="off" inputmode="email"><button class="btn">Ajouter</button></form></div>
+  <div class="card"><h2>Copie de sécurité</h2><p style="margin-top:0;color:var(--mute)">Vos données sont enregistrées en ligne et sur chacun de vos appareils. Vous pouvez aussi garder un fichier de sauvegarde, ou importer celui de la version hors ligne.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="backup">Télécharger une sauvegarde</button><label class="btn" style="display:inline-flex;align-items:center">Importer une sauvegarde…<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
+  <div id="restoreAsk"></div></div>
+  <div class="card"><h2>Compte</h2><div class="row"><div class="t">${esc(me?.email||'')}<small>${online?'Connecté':'Hors ligne'}</small></div><button class="btn sm" data-a="logout">Se déconnecter</button></div></div></div>`;
+}
+function importCard(){
+  let old=null;try{if(!localStorage.getItem('pb-imported'))old=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
+  if(!old||!KINDS.some(k=>(old[k]||[]).length))return '';
+  return `<div class="wrap" style="padding-top:14px"><div class="card" style="border-color:var(--ball);border-width:2px"><h2>Données trouvées sur cet appareil</h2><p style="margin-top:0">La version hors ligne contient ${(old.clubs||[]).length} club(s), ${(old.seances||[]).length} séance(s) et ${(old.depenses||[]).length} dépense(s). Les envoyer dans la caisse en ligne ?</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="importOld">Importer</button><button class="btn" data-a="skipOld">Ignorer</button></div></div></div>`;
+}
+function render(){
+  const app=$('#app'),on=phase==='app';
+  $('#tabs').style.display=on?'':'none';$('.top .mon').style.display=on?'':'none';$('#clubSel').style.display=on?'':'none';
+  if(!on){$('#fab').style.display='none';if(app.dataset.p!==phase){app.innerHTML=vScreen();app.dataset.p=phase;setTimeout(()=>app.querySelector('input')?.focus(),50)}syncStatus();return}
+  app.dataset.p='app';
+  top();
+  app.innerHTML=({tableau:vTableau,seances:vSeances,depenses:vDepenses,clubs:vClubs})[view]();
+}
+
+/* ---------- feuilles d'édition ---------- */
+const clubOpts=(v,gen)=>(gen?`<option value="">Général (tous les clubs)</option>`:'')+S.clubs.map(c=>`<option value="${esc(c.id)}"${c.id===v?' selected':''}>${esc(c.name)}</option>`).join('');
+const acts=(canDel)=>`<div class="acts">${canDel?'<button class="btn danger" data-a="del">Supprimer</button>':''}<div class="r"><button class="btn" data-a="close">Annuler</button><button class="btn pri" data-a="save">Enregistrer</button></div></div>`;
+function open(html){$('#sheet').innerHTML=html;$('#sheetbg').classList.add('on');armed=null;setTimeout(()=>{if(!$('#sheet').contains(document.activeElement))$('#sheet').querySelector('input,select')?.focus({preventScroll:true})},50)}
+function close(){$('#sheetbg').classList.remove('on');draft=null}
+function defDate(){const t=today();return t.startsWith(month)?t:month+'-01'}
+
+function editSeance(s){
+  const c0=clubF||S.clubs[0]?.id;
+  draft=s?{kind:'seances',...JSON.parse(JSON.stringify(s)),isNew:false}:{kind:'seances',id:newId(),club:c0,date:defDate(),fee:+(club(c0)?.fee||0),players:[],note:'',isNew:true};
+  open(`<h2>${draft.isNew?'Nouvelle séance':'Séance'}</h2>
+  <div class="two"><label class="f"><span>Club</span><select id="sClub">${clubOpts(draft.club)}</select></label><label class="f"><span>Date</span><input id="sDate" type="date" value="${esc(draft.date)}"></label></div>
+  <label class="f"><span>Tarif par joueur ($)</span><input id="sFee" type="number" inputmode="decimal" min="0" step="0.25" value="${esc(draft.fee)}"></label>
+  <span style="font-size:14px;font-weight:600">Joueurs inscrits (toucher pour ajouter)</span>
+  <div class="chips" id="roster" style="margin-top:6px"></div>
+  <form class="addp" id="addP"><input id="pName" placeholder="Nom d’un joueur" list="dl" autocomplete="off"><datalist id="dl"></datalist><button class="btn">Ajouter</button></form>
+  <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn sm" data-a="guest">+ Invité</button><button class="btn sm" data-a="allPaid">Tous payés</button></div>
+  <div id="plist"></div><div class="tot" id="ptot"></div>
+  <label class="f"><span>Note</span><input id="sNote" value="${esc(draft.note||'')}" placeholder="Facultatif"></label>
+  ${acts(!draft.isNew)}`);
+  drawPlayers();
+}
+function drawPlayers(){
+  const d=draft,roster=(club(d.club)?.roster||[]),have=new Set(d.players.map(p=>p.n.toLowerCase()));
+  const r=$('#roster');if(!r)return;
+  const free=roster.filter(n=>!have.has(n.toLowerCase()));
+  r.innerHTML=free.length?free.map(n=>`<button class="chip" data-a="addR" data-n="${esc(n)}">${esc(n)}</button>`).join(''):`<span style="color:var(--mute);font-size:14px">${roster.length?'Tous les inscrits sont ajoutés.':'Aucun inscrit : les noms ajoutés ici seront retenus pour ce club.'}</span>`;
+  $('#dl').innerHTML=free.map(n=>`<option value="${esc(n)}">`).join('');
+  $('#plist').innerHTML=d.players.map((p,i)=>`<div class="pl" data-i="${i}"><span>${esc(p.n)}</span><input type="number" inputmode="decimal" min="0" step="0.25" value="${esc(p.amt)}" data-f="amt" aria-label="Montant"><select data-f="mode" aria-label="Mode">${MODES.map(m=>`<option${m===p.mode?' selected':''}>${m}</option>`).join('')}</select><button class="paid ${p.paid?'y':''}" data-a="togPaid" aria-label="Payé">${p.paid?'✓':'$'}</button><button class="x" data-a="rmP" aria-label="Retirer">×</button></div>`).join('')||'<p class="empty" style="padding:10px">Aucun joueur ajouté.</p>';
+  $('#ptot').innerHTML=`<span>${d.players.length} joueur${d.players.length>1?'s':''} · ${d.players.filter(p=>!p.paid).length} impayé(s)</span><span class="m">${money(got(d))} / ${money(due(d))}</span>`;
+}
+function addPlayer(n){n=n.trim();if(!n)return;if(draft.players.some(p=>p.n.toLowerCase()===n.toLowerCase()))return toast('Déjà dans la liste');draft.players.push({n,amt:+draft.fee||0,mode:'Comptant',paid:true});drawPlayers()}
+
+function editDep(d){
+  draft=d?{kind:'depenses',...JSON.parse(JSON.stringify(d)),isNew:false}:{kind:'depenses',id:newId(),club:clubF||S.clubs[0]?.id||'',date:defDate(),cat:'Location de gym',amount:'',note:'',isNew:true};
+  open(`<h2>${draft.isNew?'Nouvelle dépense':'Dépense'}</h2>
+  <span style="font-size:14px;font-weight:600">Catégorie</span><div class="chips" id="cats" style="margin-top:6px">${CATS.map(c=>`<button class="chip${c===draft.cat?' on':''}" data-a="cat" data-n="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  <div class="two"><label class="f"><span>Montant ($)</span><input id="dAmt" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(draft.amount)}"></label><label class="f"><span>Date</span><input id="dDate" type="date" value="${esc(draft.date)}"></label></div>
+  <label class="f"><span>Club</span><select id="dClub">${clubOpts(draft.club,true)}</select></label>
+  <label class="f"><span>Note</span><input id="dNote" value="${esc(draft.note||'')}" placeholder="Ex. 3 douzaines Franklin X-40"></label>
+  ${acts(!draft.isNew)}`);
+}
+function editClub(c){
+  draft=c?{kind:'clubs',...JSON.parse(JSON.stringify(c)),isNew:false}:{kind:'clubs',id:newId(),name:'',fee:10,place:'',roster:[],isNew:true};
+  open(`<h2>${draft.isNew?'Nouveau club':'Club'}</h2>
+  <label class="f"><span>Nom du club</span><input id="cName" value="${esc(draft.name)}" placeholder="Ex. Pickleball du mardi"></label>
+  <div class="two"><label class="f"><span>Tarif par séance ($)</span><input id="cFee" type="number" inputmode="decimal" min="0" step="0.25" value="${esc(draft.fee)}"></label><label class="f"><span>Lieu</span><input id="cPlace" value="${esc(draft.place||'')}" placeholder="Facultatif"></label></div>
+  <label class="f"><span>Joueurs inscrits (un nom par ligne)</span><textarea id="cRoster" rows="6">${esc((draft.roster||[]).join('\n'))}</textarea></label>
+  ${acts(!draft.isNew)}`);
+}
+function save(){
+  const d=draft;let o;
+  if(d.kind==='seances'){
+    if(!d.club)return toast('Choisissez un club');
+    o={id:d.id,club:d.club,date:$('#sDate').value||today(),fee:+$('#sFee').value||0,note:$('#sNote').value.trim(),players:d.players};
+    const c=club(d.club);
+    if(c){const known=new Set((c.roster||[]).map(n=>n.toLowerCase()));const add=d.players.map(p=>p.n).filter(n=>!/^Invité \d+$/.test(n)&&!known.has(n.toLowerCase()));if(add.length)put('clubs',{...c,roster:[...(c.roster||[]),...add]})}
+  }else if(d.kind==='depenses'){
+    const a=parseFloat(String($('#dAmt').value).replace(',','.'));if(!(a>0))return toast('Entrez un montant');
+    o={id:d.id,club:$('#dClub').value,date:$('#dDate').value||today(),cat:d.cat,amount:Math.round(a*100)/100,note:$('#dNote').value.trim()};
+  }else{
+    const name=$('#cName').value.trim();if(!name)return toast('Entrez un nom de club');
+    const seen=new Set();const roster=$('#cRoster').value.split('\n').map(s=>s.trim()).filter(s=>s&&!seen.has(s.toLowerCase())&&seen.add(s.toLowerCase()));
+    o={id:d.id,name,fee:+$('#cFee').value||0,place:$('#cPlace').value.trim(),roster};
+  }
+  const k=d.kind;close();put(k,o);toast('Enregistré');
+}
+
+/* ---------- export ---------- */
+async function csv(all){
+  const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+  const num=n=>(+n||0).toFixed(2).replace('.',',');
+  const ok=x=>inClub(x)&&(all||inMonth(x));
+  const rows=[['Date','Club','Type','Détail','Mode','Statut','Montant','Note']];
+  S.seances.filter(ok).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(s=>(s.players||[]).forEach(p=>rows.push([s.date,cname(s.club),'Revenu',p.n,p.mode,p.paid?'Payé':'Impayé',num(p.paid?p.amt:0),s.note])));
+  S.depenses.filter(ok).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(d=>rows.push([d.date,cname(d.club),'Dépense',d.cat,'','',num(-d.amount),d.note]));
+  if(rows.length<2)return toast('Rien à exporter');
+  const text='﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n');
+  const name=`caisse-pickleball-${all?'historique':month}.csv`;
+  await giveFile(name,text,'text/csv');
+}
+async function giveFile(name,text,type){
+  const blob=new Blob([text],{type});
+  try{const f=new File([blob],name,{type});if(navigator.canShare?.({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:name});return true}}catch(e){if(e?.name==='AbortError')return false}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Fichier téléchargé');return true;
+}
+async function backup(){
+  const data=JSON.stringify({app:'caisse-pickleball',version:1,saved:new Date().toISOString(),...S},null,1);
+  if(await giveFile(`sauvegarde-pickleball-${today()}.json`,data,'application/json')){try{localStorage.setItem('pb-backup',String(Date.now()))}catch(e){}status('')}
+}
+let pendingRestore=null;
+function importData(j){for(const k of KINDS)for(const o of (j[k]||[])){if(!o||typeof o.id!=='string')continue;const r=fromRow(k,o);const L=S[k],i=L.findIndex(x=>x.id===r.id);if(i>=0)L[i]=r;else L.push(r);outbox=outbox.filter(y=>!(y.kind===k&&y.id===r.id));outbox.push({op:'put',kind:k,id:r.id,row:r})}saveOutbox();saveCache();render();syncStatus();flush()}
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='restore')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='caisse-pickleball'||!KINDS.every(k=>Array.isArray(j[k])))throw 0;pendingRestore=j;
+    const box=$('#restoreAsk');box.innerHTML=`<p style="margin:14px 0 8px">Importer cette sauvegarde (${j.clubs.length} clubs, ${j.seances.length} séances, ${j.depenses.length} dépenses) dans la caisse en ligne ? Les éléments déjà présents sont mis à jour, les autres sont ajoutés.</p><div style="display:flex;gap:8px"><button class="btn" data-a="restoreNo">Annuler</button><button class="btn pri" data-a="restoreYes">Importer</button></div>`;
+  }catch(x){toast('Ce fichier n’est pas une sauvegarde valide')}
+});
+
+/* ---------- toast ---------- */
+let tt;
+function toast(msg,undo){const t=$('#toast');$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.style.display=undo?'':'none';b.onclick=()=>{t.classList.remove('on');undo&&undo()};t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),undo?6000:2200)}
+
+/* ---------- événements ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const a=el.dataset.a,id=el.dataset.id;
+  if(a!=='del'&&a!=='rmMember')armed=null;
+  ({
+    newClub:()=>editClub(),editClub:()=>editClub(club(id)),
+    newSeance:()=>S.clubs.length?editSeance():editClub(),editSeance:()=>editSeance(S.seances.find(s=>s.id===id)),
+    newDep:()=>S.clubs.length?editDep():editClub(),editDep:()=>editDep(S.depenses.find(s=>s.id===id)),
+    close,save,
+    del:()=>{if(armed!==draft.id){armed=draft.id;el.textContent='Confirmer la suppression';return}const k=draft.kind,i=draft.id;close();del(k,i)},
+    addR:()=>addPlayer(el.dataset.n),
+    guest:()=>{let n=1;while(draft.players.some(p=>p.n==='Invité '+n))n++;addPlayer('Invité '+n)},
+    allPaid:()=>{draft.players.forEach(p=>p.paid=true);drawPlayers()},
+    togPaid:()=>{const p=draft.players[+el.closest('.pl').dataset.i];p.paid=!p.paid;drawPlayers()},
+    rmP:()=>{draft.players.splice(+el.closest('.pl').dataset.i,1);drawPlayers()},
+    cat:()=>{draft.cat=el.dataset.n;document.querySelectorAll('#cats .chip').forEach(c=>c.classList.toggle('on',c===el))},
+    markPaid:()=>{const s=S.seances.find(x=>x.id===id);if(!s)return;const c=JSON.parse(JSON.stringify(s));c.players[+el.dataset.i].paid=true;put('seances',c);toast(`${c.players[+el.dataset.i].n} : payé`)},
+    csvMonth:()=>csv(false),csvAll:()=>csv(true),backup,
+    restoreNo:()=>{pendingRestore=null;$('#restoreAsk').innerHTML=''},
+    restoreYes:()=>{const j=pendingRestore;if(!j)return;pendingRestore=null;importData(j);toast('Sauvegarde importée')},
+    importOld:()=>{let o=null;try{o=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}if(o)importData(o);try{localStorage.setItem('pb-imported','1')}catch(e){}render();toast('Données importées')},
+    skipOld:()=>{try{localStorage.setItem('pb-imported','1')}catch(e){}render()},
+    logout:async()=>{if(outbox.length&&!online)return toast('Des modifications ne sont pas encore envoyées : reconnectez-vous à internet avant de vous déconnecter.');
+      await sb.auth.signOut().catch(()=>{});for(const k of KINDS)S[k]=[];members=[];outbox=[];saveOutbox();try{localStorage.removeItem(CK)}catch(e){}me=null;phase='login';render()},
+    recheck:()=>{phase='app';render();fetchAll()},
+    signup:async()=>{const em=$('#lEmail').value.trim().toLowerCase(),pw=$('#lPass').value;if(!em||pw.length<6)return setMsg('Entrez votre courriel et un mot de passe de 6 caractères minimum.');
+      setMsg('Création du compte…',true);const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:here()}});
+      if(error)return setMsg(authErr(error));if(!data.session)setMsg('Compte créé. Ouvrez le courriel de confirmation reçu, cliquez sur le lien, puis connectez-vous.',true)},
+    forgot:async()=>{const em=$('#lEmail').value.trim().toLowerCase();if(!em)return setMsg('Entrez d’abord votre courriel.');
+      const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:here()});setMsg(error?authErr(error):'Un courriel vous a été envoyé pour choisir un nouveau mot de passe.',!error)},
+    rmMember:async()=>{const em=el.dataset.n;if(armed!=='m:'+em){armed='m:'+em;el.textContent='Confirmer le retrait';return}armed=null;
+      const {error}=await sb.from('membres').delete().eq('email',em);if(error)return toast(isNet(error)?'Pas de connexion internet.':'Retrait impossible : '+error.message);members=members.filter(m=>m!==em);saveCache();render();toast(em+' retiré')}
+  })[a]?.();
+});
+document.addEventListener('submit',async e=>{
+  const id=e.target.id;if(!['addP','addM','loginF','setupF','recF'].includes(id))return;e.preventDefault();
+  if(id==='addP'){addPlayer($('#pName').value);$('#pName').value='';$('#pName').focus()}
+  if(id==='addM'){const em=$('#mEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return toast('Courriel invalide');if(members.includes(em))return toast('Déjà organisateur');
+    const {error}=await sb.from('membres').insert({email:em});if(error)return toast(isNet(error)?'Pas de connexion internet.':'Ajout impossible : '+error.message);members.push(em);members.sort();saveCache();render();toast(em+' ajouté')}
+  if(id==='loginF'){const em=$('#lEmail').value.trim().toLowerCase(),pw=$('#lPass').value;setMsg('Connexion…',true);const {error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)setMsg(authErr(error))}
+  if(id==='setupF'){const url=$('#cfgUrl').value.trim().replace(/\/+$/,''),key=$('#cfgKey').value.trim();if(!/^https:\/\/.+/.test(url))return setMsg('L’adresse doit commencer par https://');try{localStorage.setItem('pb-config',JSON.stringify({url,key}))}catch(x){}location.reload()}
+  if(id==='recF'){const pw=$('#rPass').value;setMsg('Enregistrement…',true);const {data,error}=await sb.auth.updateUser({password:pw});if(error)return setMsg(authErr(error));setMsg('Mot de passe modifié.',true);phase='boot';onSession({user:data.user})}
+});
+document.addEventListener('input',e=>{
+  if(!draft)return;const t=e.target;
+  if(t.dataset.f){const p=draft.players[+t.closest('.pl').dataset.i];p[t.dataset.f]=t.dataset.f==='amt'?(+t.value||0):t.value;$('#ptot').innerHTML=`<span>${draft.players.length} joueur(s) · ${draft.players.filter(p=>!p.paid).length} impayé(s)</span><span class="m">${money(got(draft))} / ${money(due(draft))}</span>`}
+  if(t.id==='sFee'){const old=+draft.fee||0,nv=+t.value||0;draft.players.forEach(p=>{if(+p.amt===old)p.amt=nv});draft.fee=nv;drawPlayers()}
+});
+document.addEventListener('change',e=>{if(draft&&e.target.id==='sClub'){draft.club=e.target.value;const f=+(club(draft.club)?.fee||0);$('#sFee').value=f;$('#sFee').dispatchEvent(new Event('input',{bubbles:true}))}});
+$('#sheetbg').addEventListener('click',e=>{if(e.target.id==='sheetbg')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&draft)close()});
+$('#prev').onclick=()=>{month=shift(month,-1);render()};
+$('#next').onclick=()=>{month=shift(month,1);render()};
+$('#clubSel').onchange=e=>{clubF=e.target.value;try{localStorage.setItem('pb-club',clubF)}catch(x){}render()};
+$('#fab').onclick=()=>{if(!S.clubs.length||view==='clubs')return editClub();view==='depenses'?editDep():editSeance()};
+const route=()=>{const h=location.hash.slice(1);view=['tableau','seances','depenses','clubs'].includes(h)?h:'tableau';render();scrollTo(0,0)};
+addEventListener('hashchange',route);
+route();
+start();
+}
+</script>
+</body></html>
