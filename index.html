@@ -333,9 +333,12 @@ function vTableau(){
   const ms=[5,4,3,2,1,0].map(n=>{const k=shift(month,-n);return {k,...totals(k)}}),mmax=Math.max(1,...ms.flatMap(m=>[m.rev,m.dep]));
   const clubs=clubF?[]:S.clubs.map(c=>{const r=S.seances.filter(s=>s.club===c.id&&inMonth(s)).reduce((a,s)=>a+got(s),0),d=S.depenses.filter(x=>x.club===c.id&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);return {c,r,d}});
   const gen=clubF?0:S.depenses.filter(x=>!x.club&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);
+  const td=today(),upTo=x=>(x.date||'')<=td&&inClub(x);
+  const cash=S.seances.filter(upTo).reduce((a,s)=>a+got(s),0)-S.depenses.filter(upTo).reduce((a,x)=>a+(+x.amount||0),0);
   return importCard()+`<section class="hero"><div class="wrap">
-  <div class="lbl">Solde de ${esc(mlabel(month))}${clubF?' · '+esc(cname(clubF)):''}</div>
-  <div class="big num m">${money(t.bal)}</div>
+  <div class="lbl">En caisse au ${esc(fdate(td))}${clubF?' · '+esc(cname(clubF)):''}</div>
+  <div class="big num m">${money(cash)}</div>
+  <div class="lbl" style="margin:-8px 0 8px;font-weight:600">${esc(mlabel(month))} : solde du mois <span class="m">${money(t.bal)}</span></div>
   <div class="split"><div><span class="lbl">Revenus encaissés</span><b class="m">${money(t.rev)}</b></div><div><span class="lbl">Dépenses</span><b class="m">${money(t.dep)}</b></div></div>
   </div></section><div class="wrap" style="padding-top:16px">
   <div class="stats"><div><b>${t.ss.length}</b><span>séances</span></div><div><b>${present}</b><span>présences</span></div><div><b class="m ${owe?'neg':''}">${money(owe)}</b><span>${unpaid.length} impayé${unpaid.length>1?'s':''}</span></div></div>
