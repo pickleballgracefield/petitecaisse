@@ -92,6 +92,8 @@ th{font-size:13px;font-weight:600;color:var(--mute)}
 .row:last-child{border-bottom:0}
 .row .t{flex:1}
 .row .t small{display:block;color:var(--mute);font-size:14px}
+.note{white-space:pre-line;font-size:14px;color:var(--ink);background:var(--bg);border-radius:8px;padding:6px 10px;margin-top:6px}
+textarea.grow{resize:vertical;line-height:1.45;overflow:hidden}
 .row.tap{cursor:pointer}
 .pill{font-size:13px;border-radius:99px;padding:2px 9px;background:color-mix(in srgb,var(--out) 15%,transparent);color:var(--out);white-space:nowrap}
 .btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
@@ -353,7 +355,7 @@ function vTableau(){
 function vSeances(){
   const t=totals(month),list=t.ss.slice().sort(byDate);
   return `<div class="wrap" style="padding-top:18px"><div class="head"><h1>Séances</h1><button class="btn pri" data-a="newSeance">Nouvelle séance</button></div>
-  <div class="card">${list.length?list.map(s=>{const n=(s.players||[]).length,u=(s.players||[]).filter(p=>!p.paid).length;return `<div class="row tap" data-a="editSeance" data-id="${esc(s.id)}"><div class="t">${esc(fdate(s.date))}<small>${esc(cname(s.club))} · ${n} joueur${n>1?'s':''}</small></div>${u?`<span class="pill">${u} impayé${u>1?'s':''}</span>`:''}<b class="m">${money(got(s))}</b></div>`}).join(''):`<p class="empty">Aucune séance en ${esc(mlabel(month))}.</p>`}</div>
+  <div class="card">${list.length?list.map(s=>{const n=(s.players||[]).length,u=(s.players||[]).filter(p=>!p.paid).length;return `<div class="row tap" data-a="editSeance" data-id="${esc(s.id)}"><div class="t">${esc(fdate(s.date))}<small>${esc(cname(s.club))} · ${n} joueur${n>1?'s':''}</small>${s.note?`<div class="note">${esc(s.note)}</div>`:''}</div>${u?`<span class="pill">${u} impayé${u>1?'s':''}</span>`:''}<b class="m">${money(got(s))}</b></div>`}).join(''):`<p class="empty">Aucune séance en ${esc(mlabel(month))}.</p>`}</div>
   ${list.length?`<p class="foot">Encaissé ${money(t.rev)} sur ${money(list.reduce((a,s)=>a+due(s),0))} attendus</p>`:''}</div>`;
 }
 function vDepenses(){
@@ -402,15 +404,16 @@ function editSeance(s){
   open(`<h2>${draft.isNew?'Nouvelle séance':'Séance'}</h2>
   <div class="two"><label class="f"><span>Club</span><select id="sClub">${clubOpts(draft.club)}</select></label><label class="f"><span>Date</span><input id="sDate" type="date" value="${esc(draft.date)}"></label></div>
   <label class="f"><span>Tarif par joueur ($)</span><input id="sFee" type="number" inputmode="decimal" min="0" step="0.25" value="${esc(draft.fee)}"></label>
+  <label class="f"><span>Notes de la séance</span><textarea id="sNote" class="grow" rows="3" placeholder="Une idée par ligne, ex.&#10;- Rappeler le tournoi de samedi&#10;- Terrain 3 réservé aux débutants">${esc(draft.note||'')}</textarea></label>
   <span style="font-size:14px;font-weight:600">Joueurs inscrits (toucher pour ajouter)</span>
   <div class="chips" id="roster" style="margin-top:6px"></div>
   <form class="addp" id="addP"><input id="pName" placeholder="Nom d’un joueur" list="dl" autocomplete="off"><datalist id="dl"></datalist><button class="btn">Ajouter</button></form>
-  <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn sm" data-a="guest">+ Invité</button><button class="btn sm" data-a="allPaid">Tous payés</button></div>
+  <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn sm" data-a="guest">+ Invité</button></div>
   <div id="plist"></div><div class="tot" id="ptot"></div>
-  <label class="f"><span>Note</span><input id="sNote" value="${esc(draft.note||'')}" placeholder="Facultatif"></label>
   ${acts(!draft.isNew)}`);
-  drawPlayers();
+  grow($('#sNote'));drawPlayers();
 }
+function grow(t){if(!t)return;t.style.height='auto';t.style.height=Math.max(t.scrollHeight+2,88)+'px'}
 function drawPlayers(){
   const d=draft,roster=(club(d.club)?.roster||[]),have=new Set(d.players.map(p=>p.n.toLowerCase()));
   const r=$('#roster');if(!r)return;
@@ -443,7 +446,7 @@ function save(){
   const d=draft;let o;
   if(d.kind==='seances'){
     if(!d.club)return toast('Choisissez un club');
-    o={id:d.id,club:d.club,date:$('#sDate').value||today(),fee:+$('#sFee').value||0,note:$('#sNote').value.trim(),players:d.players};
+    o={id:d.id,club:d.club,date:$('#sDate').value||today(),fee:+$('#sFee').value||0,note:$('#sNote').value.replace(/\s+$/,'').replace(/^\n+/,''),players:d.players};
     const c=club(d.club);
     if(c){const known=new Set((c.roster||[]).map(n=>n.toLowerCase()));const add=d.players.map(p=>p.n).filter(n=>!/^Invité \d+$/.test(n)&&!known.has(n.toLowerCase()));if(add.length)put('clubs',{...c,roster:[...(c.roster||[]),...add]})}
   }else if(d.kind==='depenses'){
@@ -505,7 +508,6 @@ document.addEventListener('click',e=>{
     del:()=>{if(armed!==draft.id){armed=draft.id;el.textContent='Confirmer la suppression';return}const k=draft.kind,i=draft.id;close();del(k,i)},
     addR:()=>addPlayer(el.dataset.n),
     guest:()=>{let n=1;while(draft.players.some(p=>p.n==='Invité '+n))n++;addPlayer('Invité '+n)},
-    allPaid:()=>{draft.players.forEach(p=>p.paid=true);drawPlayers()},
     togPaid:()=>{const p=draft.players[+el.closest('.pl').dataset.i];p.paid=!p.paid;drawPlayers()},
     rmP:()=>{draft.players.splice(+el.closest('.pl').dataset.i,1);drawPlayers()},
     cat:()=>{draft.cat=el.dataset.n;document.querySelectorAll('#cats .chip').forEach(c=>c.classList.toggle('on',c===el))},
@@ -538,6 +540,7 @@ document.addEventListener('submit',async e=>{
 });
 document.addEventListener('input',e=>{
   if(!draft)return;const t=e.target;
+  if(t.id==='sNote'){draft.note=t.value;grow(t)}
   if(t.dataset.f){const p=draft.players[+t.closest('.pl').dataset.i];p[t.dataset.f]=t.dataset.f==='amt'?(+t.value||0):t.value;$('#ptot').innerHTML=`<span>${draft.players.length} joueur(s) · ${draft.players.filter(p=>!p.paid).length} impayé(s)</span><span class="m">${money(got(draft))} / ${money(due(draft))}</span>`}
   if(t.id==='sFee'){const old=+draft.fee||0,nv=+t.value||0;draft.players.forEach(p=>{if(+p.amt===old)p.amt=nv});draft.fee=nv;drawPlayers()}
 });
