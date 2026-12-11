@@ -134,7 +134,7 @@ textarea.grow{resize:vertical;line-height:1.45;overflow:hidden}
 .paid{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700}
 .paid.y{background:var(--in);border-color:var(--in);color:#fff}
 .x{border:0;background:none;color:var(--mute);font-size:22px;height:40px}
-.tot{display:flex;justify-content:space-between;font-weight:600;padding:10px 0}
+.tot{display:flex;flex-wrap:wrap;justify-content:space-between;font-weight:600;padding:10px 0}
 .acts{display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
 .acts .r{display:flex;gap:8px;margin-left:auto}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:#10212f;color:#fff;border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;max-width:92vw}
@@ -186,9 +186,9 @@ const saveCache=()=>{try{localStorage.setItem(CK,JSON.stringify({owner:me?.email
 const saveOutbox=()=>{try{localStorage.setItem(OK,JSON.stringify(outbox))}catch(e){}};
 const status=t=>{const s=$('#status');s.textContent=t;s.classList.toggle('on',!!t)};
 const isNet=e=>!navigator.onLine||/fetch|network|load failed|timeout/i.test(e?.message||String(e||''));
-const FIELDS={clubs:['id','name','fee','place','roster'],seances:['id','club','date','fee','note','players'],depenses:['id','club','date','cat','amount','note']};
-const toRow=(k,o)=>{const r={};for(const f of FIELDS[k]){let v=o[f];if(v==null)v=(f==='roster'||f==='players')?[]:(f==='fee'||f==='amount')?0:'';r[f]=v}r.updated_by=me?.email||null;r.updated_at=new Date().toISOString();return r};
-const fromRow=(k,r)=>{const o={};for(const f of FIELDS[k])o[f]=r[f];if('fee' in o)o.fee=+o.fee||0;if('amount' in o)o.amount=+o.amount||0;if(k!=='clubs')o.club=o.club||'';return o};
+const FIELDS={clubs:['id','name','fee','place','roster'],seances:['id','club','date','fee','note','players','sponsor','sponsor_name'],depenses:['id','club','date','cat','amount','note']};
+const toRow=(k,o)=>{const r={};for(const f of FIELDS[k]){let v=o[f];if(v==null)v=(f==='roster'||f==='players')?[]:(f==='fee'||f==='amount'||f==='sponsor')?0:'';r[f]=v}r.updated_by=me?.email||null;r.updated_at=new Date().toISOString();return r};
+const fromRow=(k,r)=>{const o={};for(const f of FIELDS[k])o[f]=r[f];if('fee' in o)o.fee=+o.fee||0;if('amount' in o)o.amount=+o.amount||0;if('sponsor' in o){o.sponsor=+o.sponsor||0;o.sponsor_name=o.sponsor_name||''}if(k!=='clubs')o.club=o.club||'';return o};
 function syncStatus(){
   if(phase!=='app')return status('');
   if(!online)return status(outbox.length?`Hors ligne : ${outbox.length} modification${outbox.length>1?'s':''} en attente, envoi automatique au retour du réseau.`:'Hors ligne : affichage des dernières données connues.');
@@ -211,6 +211,7 @@ async function flush(){
   while(outbox.length){
     const x=outbox[0];let r;
     try{r=x.op==='put'?await sb.from(x.kind).upsert(toRow(x.kind,x.row)):await sb.from(x.kind).delete().eq('id',x.id)}catch(e){r={error:e,status:0}}
+    if(r.error&&x.op==='put'&&x.kind==='seances'&&/sponsor/i.test(r.error.message||'')){const row=toRow(x.kind,x.row);delete row.sponsor;delete row.sponsor_name;r=await sb.from(x.kind).upsert(row).catch(e=>({error:e,status:0}));if(!r.error)toast('Séance enregistrée sans la commandite : exécutez la mise à jour SQL dans Supabase.')}
     if(r.error){
       const st=r.status||0;
       if(st===0||st===401||st===408||st===429||st>=500){if(st===0)online=false;clearTimeout(retry);retry=setTimeout(flush,20000);break}
@@ -307,11 +308,13 @@ const here=()=>location.origin+location.pathname;
 const club=id=>S.clubs.find(c=>c.id===id);
 const cname=id=>id?(club(id)?.name||'Club supprimé'):'Général';
 const got=s=>(s.players||[]).filter(p=>p.paid).reduce((a,p)=>a+(+p.amt||0),0);
+const spon=s=>+s.sponsor||0;
+const sRev=s=>got(s)+spon(s);
 const due=s=>(s.players||[]).reduce((a,p)=>a+(+p.amt||0),0);
 const inClub=x=>!clubF||x.club===clubF;
 const inMonth=(x,m=month)=>(x.date||'').startsWith(m);
 const totals=m=>{const ss=S.seances.filter(x=>inMonth(x,m)&&inClub(x)),dd=S.depenses.filter(x=>inMonth(x,m)&&inClub(x));
-  const rev=ss.reduce((a,s)=>a+got(s),0),dep=dd.reduce((a,d)=>a+(+d.amount||0),0);return {ss,dd,rev,dep,bal:rev-dep}};
+  const rev=ss.reduce((a,s)=>a+sRev(s),0),spo=ss.reduce((a,s)=>a+spon(s),0),dep=dd.reduce((a,d)=>a+(+d.amount||0),0);return {ss,dd,rev,spo,dep,bal:rev-dep}};
 const byDate=(a,b)=>(b.date||'').localeCompare(a.date||'');
 
 /* ---------- vues ---------- */
@@ -333,15 +336,15 @@ function vTableau(){
   const cat={};t.dd.forEach(d=>cat[d.cat]=(cat[d.cat]||0)+(+d.amount||0));
   const cats=Object.entries(cat).sort((a,b)=>b[1]-a[1]),cmax=Math.max(1,...cats.map(c=>c[1]));
   const ms=[5,4,3,2,1,0].map(n=>{const k=shift(month,-n);return {k,...totals(k)}}),mmax=Math.max(1,...ms.flatMap(m=>[m.rev,m.dep]));
-  const clubs=clubF?[]:S.clubs.map(c=>{const r=S.seances.filter(s=>s.club===c.id&&inMonth(s)).reduce((a,s)=>a+got(s),0),d=S.depenses.filter(x=>x.club===c.id&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);return {c,r,d}});
+  const clubs=clubF?[]:S.clubs.map(c=>{const r=S.seances.filter(s=>s.club===c.id&&inMonth(s)).reduce((a,s)=>a+sRev(s),0),d=S.depenses.filter(x=>x.club===c.id&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);return {c,r,d}});
   const gen=clubF?0:S.depenses.filter(x=>!x.club&&inMonth(x)).reduce((a,x)=>a+(+x.amount||0),0);
   const td=today(),upTo=x=>(x.date||'')<=td&&inClub(x);
-  const cash=S.seances.filter(upTo).reduce((a,s)=>a+got(s),0)-S.depenses.filter(upTo).reduce((a,x)=>a+(+x.amount||0),0);
+  const cash=S.seances.filter(upTo).reduce((a,s)=>a+sRev(s),0)-S.depenses.filter(upTo).reduce((a,x)=>a+(+x.amount||0),0);
   return importCard()+`<section class="hero"><div class="wrap">
   <div class="lbl">En caisse au ${esc(fdate(td))}${clubF?' · '+esc(cname(clubF)):''}</div>
   <div class="big num m">${money(cash)}</div>
   <div class="lbl" style="margin:-8px 0 8px;font-weight:600">${esc(mlabel(month))} : solde du mois <span class="m">${money(t.bal)}</span></div>
-  <div class="split"><div><span class="lbl">Revenus encaissés</span><b class="m">${money(t.rev)}</b></div><div><span class="lbl">Dépenses</span><b class="m">${money(t.dep)}</b></div></div>
+  <div class="split"><div><span class="lbl">Revenus encaissés</span><b class="m">${money(t.rev)}</b>${t.spo?`<span class="lbl">dont commandites <span class="m">${money(t.spo)}</span></span>`:''}</div><div><span class="lbl">Dépenses</span><b class="m">${money(t.dep)}</b></div></div>
   </div></section><div class="wrap" style="padding-top:16px">
   <div class="stats"><div><b>${t.ss.length}</b><span>séances</span></div><div><b>${present}</b><span>présences</span></div><div><b class="m ${owe?'neg':''}">${money(owe)}</b><span>${unpaid.length} impayé${unpaid.length>1?'s':''}</span></div></div>
   ${unpaid.length?`<div class="card"><h2>À récupérer</h2>${unpaid.sort((a,b)=>byDate(a.s,b.s)).map(u=>`<div class="row"><div class="t">${esc(u.p.n)}<small>${esc(fdate(u.s.date))} · ${esc(cname(u.s.club))}</small></div><span class="m">${money(u.p.amt)}</span><button class="btn sm" data-a="markPaid" data-id="${esc(u.s.id)}" data-i="${u.i}">Payé</button></div>`).join('')}</div>`:''}
@@ -355,8 +358,8 @@ function vTableau(){
 function vSeances(){
   const t=totals(month),list=t.ss.slice().sort(byDate);
   return `<div class="wrap" style="padding-top:18px"><div class="head"><h1>Séances</h1><button class="btn pri" data-a="newSeance">Nouvelle séance</button></div>
-  <div class="card">${list.length?list.map(s=>{const n=(s.players||[]).length,u=(s.players||[]).filter(p=>!p.paid).length;return `<div class="row tap" data-a="editSeance" data-id="${esc(s.id)}"><div class="t">${esc(fdate(s.date))}<small>${esc(cname(s.club))} · ${n} joueur${n>1?'s':''}</small>${s.note?`<div class="note">${esc(s.note)}</div>`:''}</div>${u?`<span class="pill">${u} impayé${u>1?'s':''}</span>`:''}<b class="m">${money(got(s))}</b></div>`}).join(''):`<p class="empty">Aucune séance en ${esc(mlabel(month))}.</p>`}</div>
-  ${list.length?`<p class="foot">Encaissé ${money(t.rev)} sur ${money(list.reduce((a,s)=>a+due(s),0))} attendus</p>`:''}</div>`;
+  <div class="card">${list.length?list.map(s=>{const n=(s.players||[]).length,u=(s.players||[]).filter(p=>!p.paid).length;return `<div class="row tap" data-a="editSeance" data-id="${esc(s.id)}"><div class="t">${esc(fdate(s.date))}<small>${esc(cname(s.club))} · ${n} joueur${n>1?'s':''}</small>${spon(s)?`<small>Commandite${s.sponsor_name?' · '+esc(s.sponsor_name):''} : <span class="m">${money(s.sponsor)}</span></small>`:''}${s.note?`<div class="note">${esc(s.note)}</div>`:''}</div>${u?`<span class="pill">${u} impayé${u>1?'s':''}</span>`:''}<b class="m">${money(sRev(s))}</b></div>`}).join(''):`<p class="empty">Aucune séance en ${esc(mlabel(month))}.</p>`}</div>
+  ${list.length?`<p class="foot">Joueurs : ${money(list.reduce((a,s)=>a+got(s),0))} encaissés sur ${money(list.reduce((a,s)=>a+due(s),0))} attendus${t.spo?` · Commandites : ${money(t.spo)}`:''}</p>`:''}</div>`;
 }
 function vDepenses(){
   const t=totals(month),list=t.dd.slice().sort(byDate);
@@ -400,11 +403,12 @@ function defDate(){const t=today();return t.startsWith(month)?t:month+'-01'}
 
 function editSeance(s){
   const c0=clubF||S.clubs[0]?.id;
-  draft=s?{kind:'seances',...JSON.parse(JSON.stringify(s)),isNew:false}:{kind:'seances',id:newId(),club:c0,date:defDate(),fee:+(club(c0)?.fee||0),players:[],note:'',isNew:true};
+  draft=s?{kind:'seances',...JSON.parse(JSON.stringify(s)),isNew:false}:{kind:'seances',id:newId(),club:c0,date:defDate(),fee:+(club(c0)?.fee||0),players:[],note:'',sponsor:0,sponsor_name:'',isNew:true};
   open(`<h2>${draft.isNew?'Nouvelle séance':'Séance'}</h2>
   <div class="two"><label class="f"><span>Club</span><select id="sClub">${clubOpts(draft.club)}</select></label><label class="f"><span>Date</span><input id="sDate" type="date" value="${esc(draft.date)}"></label></div>
   <label class="f"><span>Tarif par joueur ($)</span><input id="sFee" type="number" inputmode="decimal" min="0" step="0.25" value="${esc(draft.fee)}"></label>
   <label class="f"><span>Notes de la séance</span><textarea id="sNote" class="grow" rows="3" placeholder="Une idée par ligne, ex.&#10;- Rappeler le tournoi de samedi&#10;- Terrain 3 réservé aux débutants">${esc(draft.note||'')}</textarea></label>
+  <div class="two"><label class="f"><span>Commanditaire</span><input id="sSpName" value="${esc(draft.sponsor_name||'')}" placeholder="Facultatif"></label><label class="f"><span>Commandite ($)</span><input id="sSpon" type="number" inputmode="decimal" min="0" step="0.01" value="${draft.sponsor?esc(draft.sponsor):''}" placeholder="0"></label></div>
   <span style="font-size:14px;font-weight:600">Joueurs inscrits (toucher pour ajouter)</span>
   <div class="chips" id="roster" style="margin-top:6px"></div>
   <form class="addp" id="addP"><input id="pName" placeholder="Nom d’un joueur" list="dl" autocomplete="off"><datalist id="dl"></datalist><button class="btn">Ajouter</button></form>
@@ -414,6 +418,7 @@ function editSeance(s){
   grow($('#sNote'));drawPlayers();
 }
 function grow(t){if(!t)return;t.style.height='auto';t.style.height=Math.max(t.scrollHeight+2,88)+'px'}
+function totHtml(d){return `<span>${d.players.length} joueur${d.players.length>1?'s':''} · ${d.players.filter(p=>!p.paid).length} impayé(s)</span><span class="m">${money(got(d))} / ${money(due(d))}</span>`+(spon(d)?`<span style="flex-basis:100%;text-align:right;font-weight:500">+ commandite <span class="m">${money(d.sponsor)}</span></span>`:'')}
 function drawPlayers(){
   const d=draft,roster=(club(d.club)?.roster||[]),have=new Set(d.players.map(p=>p.n.toLowerCase()));
   const r=$('#roster');if(!r)return;
@@ -421,7 +426,7 @@ function drawPlayers(){
   r.innerHTML=free.length?free.map(n=>`<button class="chip" data-a="addR" data-n="${esc(n)}">${esc(n)}</button>`).join(''):`<span style="color:var(--mute);font-size:14px">${roster.length?'Tous les inscrits sont ajoutés.':'Aucun inscrit : les noms ajoutés ici seront retenus pour ce club.'}</span>`;
   $('#dl').innerHTML=free.map(n=>`<option value="${esc(n)}">`).join('');
   $('#plist').innerHTML=d.players.map((p,i)=>`<div class="pl" data-i="${i}"><span>${esc(p.n)}</span><input type="number" inputmode="decimal" min="0" step="0.25" value="${esc(p.amt)}" data-f="amt" aria-label="Montant"><select data-f="mode" aria-label="Mode">${MODES.map(m=>`<option${m===p.mode?' selected':''}>${m}</option>`).join('')}</select><button class="paid ${p.paid?'y':''}" data-a="togPaid" aria-label="Payé">${p.paid?'✓':'$'}</button><button class="x" data-a="rmP" aria-label="Retirer">×</button></div>`).join('')||'<p class="empty" style="padding:10px">Aucun joueur ajouté.</p>';
-  $('#ptot').innerHTML=`<span>${d.players.length} joueur${d.players.length>1?'s':''} · ${d.players.filter(p=>!p.paid).length} impayé(s)</span><span class="m">${money(got(d))} / ${money(due(d))}</span>`;
+  $('#ptot').innerHTML=totHtml(d);
 }
 function addPlayer(n){n=n.trim();if(!n)return;if(draft.players.some(p=>p.n.toLowerCase()===n.toLowerCase()))return toast('Déjà dans la liste');draft.players.push({n,amt:+draft.fee||0,mode:'Comptant',paid:true});drawPlayers()}
 
@@ -446,7 +451,7 @@ function save(){
   const d=draft;let o;
   if(d.kind==='seances'){
     if(!d.club)return toast('Choisissez un club');
-    o={id:d.id,club:d.club,date:$('#sDate').value||today(),fee:+$('#sFee').value||0,note:$('#sNote').value.replace(/\s+$/,'').replace(/^\n+/,''),players:d.players};
+    o={id:d.id,club:d.club,date:$('#sDate').value||today(),fee:+$('#sFee').value||0,note:$('#sNote').value.replace(/\s+$/,'').replace(/^\n+/,''),players:d.players,sponsor:Math.round((parseFloat(String($('#sSpon').value).replace(',','.'))||0)*100)/100,sponsor_name:$('#sSpName').value.trim()};
     const c=club(d.club);
     if(c){const known=new Set((c.roster||[]).map(n=>n.toLowerCase()));const add=d.players.map(p=>p.n).filter(n=>!/^Invité \d+$/.test(n)&&!known.has(n.toLowerCase()));if(add.length)put('clubs',{...c,roster:[...(c.roster||[]),...add]})}
   }else if(d.kind==='depenses'){
@@ -466,7 +471,7 @@ async function csv(all){
   const num=n=>(+n||0).toFixed(2).replace('.',',');
   const ok=x=>inClub(x)&&(all||inMonth(x));
   const rows=[['Date','Club','Type','Détail','Mode','Statut','Montant','Note']];
-  S.seances.filter(ok).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(s=>(s.players||[]).forEach(p=>rows.push([s.date,cname(s.club),'Revenu',p.n,p.mode,p.paid?'Payé':'Impayé',num(p.paid?p.amt:0),s.note])));
+  S.seances.filter(ok).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(s=>{(s.players||[]).forEach(p=>rows.push([s.date,cname(s.club),'Revenu',p.n,p.mode,p.paid?'Payé':'Impayé',num(p.paid?p.amt:0),s.note]));if(spon(s))rows.push([s.date,cname(s.club),'Revenu','Commandite'+(s.sponsor_name?' : '+s.sponsor_name:''),'','Reçu',num(s.sponsor),s.note])});
   S.depenses.filter(ok).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(d=>rows.push([d.date,cname(d.club),'Dépense',d.cat,'','',num(-d.amount),d.note]));
   if(rows.length<2)return toast('Rien à exporter');
   const text='﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n');
@@ -541,7 +546,9 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('input',e=>{
   if(!draft)return;const t=e.target;
   if(t.id==='sNote'){draft.note=t.value;grow(t)}
-  if(t.dataset.f){const p=draft.players[+t.closest('.pl').dataset.i];p[t.dataset.f]=t.dataset.f==='amt'?(+t.value||0):t.value;$('#ptot').innerHTML=`<span>${draft.players.length} joueur(s) · ${draft.players.filter(p=>!p.paid).length} impayé(s)</span><span class="m">${money(got(draft))} / ${money(due(draft))}</span>`}
+  if(t.id==='sSpon'){draft.sponsor=parseFloat(String(t.value).replace(',','.'))||0;$('#ptot').innerHTML=totHtml(draft)}
+  if(t.id==='sSpName')draft.sponsor_name=t.value;
+  if(t.dataset.f){const p=draft.players[+t.closest('.pl').dataset.i];p[t.dataset.f]=t.dataset.f==='amt'?(+t.value||0):t.value;$('#ptot').innerHTML=totHtml(draft)}
   if(t.id==='sFee'){const old=+draft.fee||0,nv=+t.value||0;draft.players.forEach(p=>{if(+p.amt===old)p.amt=nv});draft.fee=nv;drawPlayers()}
 });
 document.addEventListener('change',e=>{if(draft&&e.target.id==='sClub'){draft.club=e.target.value;const f=+(club(draft.club)?.fee||0);$('#sFee').value=f;$('#sFee').dispatchEvent(new Event('input',{bubbles:true}))}});
